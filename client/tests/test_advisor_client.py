@@ -1293,6 +1293,26 @@ class OverlayTests(unittest.TestCase):
         app._request_current_advice()
         self.assertEqual(2, app._submit_advice.call_count)
 
+    def test_choice_advice_is_dispatched_while_power_block_is_still_open(self):
+        app = self.make_app()
+        tracker = app.tracker
+        tracker.player_names["Local"] = 1
+        app._submit_advice = Mock()
+        choices = "GameState.DebugPrintEntityChoices() - "
+        tracker.feed_line(choices + "id=7 Player=Local ChoiceType=GENERAL CountMin=1 CountMax=1")
+        tracker.feed_line(choices + "Entities[0]=[id=70 zone=SETASIDE cardId=TEST_001 player=1]")
+        tracker.block_depth = 2
+        app._request_current_advice()
+        app._submit_advice.assert_called_once()
+        self.assertEqual("choose", app._submit_advice.call_args.args[0]["type"])
+
+        # Ordinary turn advice is still held back while a block is resolving.
+        app._submit_advice.reset_mock()
+        tracker.pending_choice = None
+        app.last_scheduled_sig = None
+        app._request_current_advice()
+        app._submit_advice.assert_not_called()
+
     def test_profile_switch_updates_the_tracker_and_invalidates_old_results(self):
         app = self.make_app()
         app._start_model = Mock()
@@ -1358,6 +1378,16 @@ class OverlayTests(unittest.TestCase):
         app.running = False
         app._poll_ui_queue()
         app.post_var.set.assert_called_once_with("本局结束，等待下一局…")
+
+    def test_model_ready_clears_stale_switching_message(self):
+        app = self.make_app()
+        app.boot_gen = 3
+        app.post_var.get.return_value = "正在切换模型…"
+        app.ui_queue.put(("model_status", (3, "#06d6a0", "模型已就绪：Deck B")))
+        app.running = False
+        app._poll_ui_queue()
+        app.post_var.set.assert_called_once_with("模型已就绪，等待炉石对局")
+        app.footer_var.set.assert_called_with("模型已就绪：Deck B")
 
     def test_shipped_profiles_have_resolvable_models_and_starting_decks(self):
         cfg = json.loads(overlay.EXAMPLE_CONFIG_PATH.read_text(encoding="utf-8"))

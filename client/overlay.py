@@ -758,9 +758,14 @@ class AdvisorOverlayApp:
         # Evaluate settled snapshots at EOF so historical turns do not trigger requests.
         with self.tracker_lock:
             tracker = self.tracker
-            if not self.model_ready or not tracker.in_game or tracker.block_depth:
+            if not self.model_ready or not tracker.in_game:
                 return
             choice = tracker.pending_choice
+            # Discover/Choose One is raised while the card's power block is still open.
+            # That block only closes after the player answers, so do not let block_depth
+            # suppress choice advice; advisor_request() already checks the task-list gate.
+            if tracker.block_depth and not (choice and choice["type"] in ("GENERAL", "TARGET")):
+                return
             request = None
             if tracker.mulligan_offer or (choice and choice["type"] in ("GENERAL", "TARGET")):
                 request = tracker.advisor_request()
@@ -1072,6 +1077,8 @@ class AdvisorOverlayApp:
                 if generation == self.boot_gen:
                     self.dot.configure(fg=color)
                     self.footer_var.set(message)
+                    if self.model_ready and self.post_var.get() == "正在切换模型…":
+                        self.post_var.set("模型已就绪，等待炉石对局")
             elif kind == "request_status":
                 seq, color, message = value
                 if seq == self.req_seq:

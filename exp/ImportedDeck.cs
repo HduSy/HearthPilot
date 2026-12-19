@@ -24,6 +24,16 @@ internal sealed record ImportedDeck(string Label, string Name, FormatType Format
             64739 => CardClass.WARRIOR, // HERO_01f (Garrosh of Might)
             _ => CardClass.INVALID
         };
+        if (heroClass == CardClass.INVALID)
+        {
+            // Hero skins can be newer than the local card database. Recover the class from
+            // the deck's own cards so a custom deck is not rejected for its cosmetic hero.
+            var cardClasses = code.Cards
+                .Select(row => Cards.FromAssetId(row.dbId))
+                .Where(card => card != null && card.Class != CardClass.NEUTRAL && card.Class != CardClass.INVALID)
+                .Select(card => card.Class).Distinct().ToArray();
+            if (cardClasses.Length == 1) heroClass = cardClasses[0];
+        }
         var hero = LocalDecks.PlayerHeroes.Select(Cards.FromId).FirstOrDefault(card => card.Class == heroClass);
         if (hero == null)
             throw new ArgumentException($"{label}: unsupported hero DBF ID {code.Hero}.");
