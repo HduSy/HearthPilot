@@ -497,6 +497,11 @@ class AdvisorOverlayApp:
         x = int(self.cfg.get("x", 20))
         y = int(self.cfg.get("y", 60))
         self.root.geometry(f"{width}x{height}+{x}+{y}")
+        # Wait for Tk's queued pre-reapply Configure events to drain before
+        # letting Configure events write back into the saved geometry.
+        self.root.after(800, self._mark_geometry_ready)
+
+    def _mark_geometry_ready(self):
         self._geometry_ready = True
 
     def _on_root_configure(self, event):
