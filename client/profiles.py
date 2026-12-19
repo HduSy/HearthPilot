@@ -28,6 +28,8 @@ DEFAULT_GLOBAL_CONFIG = {
     "alpha": 0.88,
     "x": 20,
     "y": 60,
+    "width": 400,
+    "height": 440,
 }
 
 

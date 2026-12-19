@@ -34,7 +34,7 @@ _TRACE_EVENTS = frozenset({
     "match_started", "match_ended", "model_ready", "model_missing", "model_error",
     "request_error", "winrate_error", "replay_error", "config_save_error", "hotkey_error",
 })
-_UI_CONFIG_KEYS = ("active_profile", "logs_root", "alpha", "x", "y")
+_UI_CONFIG_KEYS = ("active_profile", "logs_root", "alpha", "x", "y", "width", "height")
 UI_FONT = "PingFang SC" if sys.platform == "darwin" else "Microsoft YaHei UI"
 ICON_FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
 APP_TITLE = "Heartpilot"
@@ -156,6 +156,7 @@ class AdvisorOverlayApp:
         self.turn_eval_count = 0
         self.last_eval_turn = -1
         self.drag_offset = (0, 0)
+        self._geometry_ready = False
         self._build_ui()
         self._start_background_threads()
 
@@ -219,7 +220,9 @@ class AdvisorOverlayApp:
         alpha = min(1.0, max(0.25, float(self.cfg["alpha"])))
         self.root.attributes("-alpha", alpha)
         self.root.configure(bg="#141722")
-        self.root.geometry(f"400x440+{int(self.cfg.get('x', 20))}+{int(self.cfg.get('y', 60))}")
+        width = max(200, int(self.cfg.get("width", 400)))
+        height = max(200, int(self.cfg.get("height", 440)))
+        self.root.geometry(f"{width}x{height}+{int(self.cfg.get('x', 20))}+{int(self.cfg.get('y', 60))}")
 
         # Outer border frame
         outer = tk.Frame(self.root, bg="#2c3550", padx=1, pady=1)
@@ -323,6 +326,8 @@ class AdvisorOverlayApp:
                  anchor="w", font=(UI_FONT, 8)).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
         self.root.after(80, self._poll_ui_queue)
+        self.root.bind("<Configure>", self._on_root_configure)
+        self.root.after(250, self._reapply_saved_geometry)
         if sys.platform == "darwin":
             self.root.bind_class(self._PROFILE_DISMISS_TAG, "<ButtonPress>", self._dismiss_profile_popup_on_click)
             self.root.bind_class(self._PROFILE_DISMISS_TAG, "<Escape>", self._close_profile_popup)
@@ -483,6 +488,33 @@ class AdvisorOverlayApp:
         y = event.y_root - self.drag_offset[1]
         self.root.geometry(f"+{x}+{y}")
         self.cfg["x"], self.cfg["y"] = x, y
+
+    def _reapply_saved_geometry(self):
+        # On macOS Tk, the pre-map geometry is replaced by a cascaded default
+        # position; re-apply it once the window exists so the saved geometry wins.
+        width = max(200, int(self.cfg.get("width", 400)))
+        height = max(200, int(self.cfg.get("height", 440)))
+        x = int(self.cfg.get("x", 20))
+        y = int(self.cfg.get("y", 60))
+        self.root.geometry(f"{width}x{height}+{x}+{y}")
+        self.root.update_idletasks()
+        self._geometry_ready = True
+
+    def _on_root_configure(self, event):
+        if event.widget is not self.root or not self._geometry_ready:
+            return
+        width, height = self.root.winfo_width(), self.root.winfo_height()
+        if width < 200 or height < 200:
+            return
+        self.cfg["width"], self.cfg["height"] = width, height
+        self.cfg["x"], self.cfg["y"] = self.root.winfo_x(), self.root.winfo_y()
+        job = getattr(self, "_geometry_save_job", None)
+        if job is not None:
+            try:
+                self.root.after_cancel(job)
+            except tk.TclError:
+                pass
+        self._geometry_save_job = self.root.after(500, self._save_settings)
 
     def _hotkey_loop(self):
         try:
