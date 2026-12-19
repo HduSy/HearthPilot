@@ -1858,6 +1858,7 @@ class PowerLogTracker:
                         "entityId": e.id, "cardId": e.card_id,
                         "cardType": ct, "zonePosition": e.itag("ZONE_POSITION"),
                         "cost": e.itag("COST"), "attack": e.itag("ATK"), "health": e.itag("HEALTH"),
+                        "alternateCost": e.itag("CARD_ALTERNATE_COST"),
                         "modularPart1": e.itag("MODULAR_ENTITY_PART_1"),
                         "modularPart2": e.itag("MODULAR_ENTITY_PART_2"),
                         "scriptData1": e.itag("TAG_SCRIPT_DATA_NUM_1"),

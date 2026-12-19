@@ -89,6 +89,13 @@ class AdvisorClientTests(unittest.TestCase):
         self.assertEqual(1, request["enemyHero"]["fatigue"])
         self.assertEqual(12, request["enemyHero"]["corpses"])
 
+    def test_own_hand_reports_alternate_health_cost(self):
+        self.tracker.feed_line(
+            "GameState.DebugPrintPower() - TAG_CHANGE Entity=31 tag=CARD_ALTERNATE_COST value=1")
+        card = next(card for card in self.tracker.build_advise_request()["ownHand"]
+                    if card["entityId"] == 31)
+        self.assertEqual(1, card["alternateCost"])
+
 
     def test_advice_and_choice_render_winrate_with_legacy_score_format(self):
         app = AdvisorOverlayApp.__new__(AdvisorOverlayApp)

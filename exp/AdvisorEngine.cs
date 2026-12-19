@@ -69,6 +69,7 @@ internal static partial class TurnValueExperiment
         public int Cost { get; set; }
         public int Attack { get; set; }
         public int Health { get; set; }
+        public int AlternateCost { get; set; }
         public int ScriptData1 { get; set; }
         public int ScriptData2 { get; set; }
         public int ModularPart1 { get; set; }
@@ -425,6 +426,16 @@ internal static partial class TurnValueExperiment
             bool isMinionFallback = string.Equals(hc.CardType, "MINION", StringComparison.OrdinalIgnoreCase);
             var card = SafeLookupCard(hc.CardId, fallbackMinion: isMinionFallback, warnings, "己方手牌");
             card = TryComposeModularLocation(card, hc.ModularPart1, hc.ModularPart2);
+            if (hc.AlternateCost > 0)
+            {
+                // CARD_ALTERNATE_COST is the live payment kind (1 = Health). The cost
+                // quote reads the card definition, so clone the definition to carry it.
+                if (card[GameTag.CARD_ALTERNATE_COST] != hc.AlternateCost)
+                {
+                    card = card.Clone();
+                    card.Tags[GameTag.CARD_ALTERNATE_COST] = hc.AlternateCost;
+                }
+            }
             // TradeCardTask reads the card definition. Keep this override local to the live entity.
             if (hc.Tradeable is bool tradeable && tradeable != (card[GameTag.TRADEABLE] == 1))
             {
@@ -435,6 +446,7 @@ internal static partial class TurnValueExperiment
             {
                 [GameTag.ZONE] = (int)Zone.HAND
             };
+            if (hc.AlternateCost > 0) tags[GameTag.CARD_ALTERNATE_COST] = hc.AlternateCost;
             if (card.Type == CardType.MINION && hc.Health > 0 && string.IsNullOrEmpty(hc.DarkGiftCardId))
             {
                 tags[GameTag.ATK] = Math.Max(0, hc.Attack);
@@ -1499,6 +1511,7 @@ internal static partial class TurnValueExperiment
     private static LiveHandCardDto CloneWithDarkGiftApply(LiveHandCardDto o) => new()
     {
         EntityId = o.EntityId, CardId = o.CardId, Cost = o.Cost, Attack = o.Attack, Health = o.Health,
+        AlternateCost = o.AlternateCost,
         ScriptData1 = o.ScriptData1, ScriptData2 = o.ScriptData2, PoweredUp = o.PoweredUp,
         DarkGiftCardId = o.DarkGiftCardId, StoredSpellCardId = o.StoredSpellCardId,
         Taunt = o.Taunt, DivineShield = o.DivineShield, Rush = o.Rush, Charge = o.Charge,
