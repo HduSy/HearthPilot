@@ -227,28 +227,11 @@ class AdvisorOverlayApp:
         body = tk.Frame(outer, bg="#141722", padx=10, pady=8)
         body.pack(fill=tk.BOTH, expand=True)
 
-        # Draggable header bar
-        hdr = tk.Frame(body, bg="#1b2030", padx=6, pady=5, cursor="fleur")
-        hdr.pack(fill=tk.X)
-        hdr.bind("<Button-1>", self._start_drag)
-        hdr.bind("<B1-Motion>", self._do_drag)
-
-        self.dot = tk.Label(hdr, text="●", fg="#f5b041", bg="#1b2030", font=(UI_FONT, 10, "bold"))
-        self.dot.pack(side=tk.LEFT)
-        self.dot.bind("<Button-1>", self._start_drag)
-        self.dot.bind("<B1-Motion>", self._do_drag)
-        close_btn = self._make_btn(hdr, "✕", self._quit, bg="#1b2030", fg="#9aa4bf",
-                                   active_bg="#c0392b", padx=5, pady=1, font=(ICON_FONT, 9))
-        close_btn.pack(side=tk.RIGHT)
-        self.title_lbl = tk.Label(hdr, text=f" {APP_TITLE}", fg="#e8ecf5", bg="#1b2030",
-                                  font=(UI_FONT, 9, "bold"))
-        self.title_lbl.pack(side=tk.LEFT)
-        self.title_lbl.bind("<Button-1>", self._start_drag)
-        self.title_lbl.bind("<B1-Motion>", self._do_drag)
-
         # Control toolbar
-        bar = tk.Frame(body, bg="#141722", pady=5)
+        bar = tk.Frame(body, bg="#141722", pady=5, cursor="fleur")
         bar.pack(fill=tk.X)
+        bar.bind("<Button-1>", self._start_drag)
+        bar.bind("<B1-Motion>", self._do_drag)
         self.profile_menu = tk.Menu(
             self.root,
             tearoff=0,
@@ -288,6 +271,9 @@ class AdvisorOverlayApp:
             self.profile_btn.configure(menu=self.profile_menu)
         self._rebuild_profile_menu()
         self.profile_btn.pack(side=tk.LEFT, padx=(0, 4))
+        close_btn = self._make_btn(bar, "✕", self._quit, bg="#141722", fg="#9aa4bf",
+                                   active_bg="#c0392b", padx=5, pady=1, font=(ICON_FONT, 9))
+        close_btn.pack(side=tk.RIGHT)
 
         # Opponent inference pill
         self.post_var = tk.StringVar(value="等待炉石对局")
@@ -331,6 +317,8 @@ class AdvisorOverlayApp:
         tk.Label(footer, text="透明度", fg="#9aa4bf", bg="#141722",
                  font=(UI_FONT, 8)).pack(side=tk.RIGHT, padx=3)
         self.footer_var = tk.StringVar(value="正在启动 AI 引擎…")
+        self.dot = tk.Label(footer, text="●", fg="#f5b041", bg="#141722", font=(UI_FONT, 10, "bold"))
+        self.dot.pack(side=tk.LEFT, padx=(0, 4))
         tk.Label(footer, textvariable=self.footer_var, fg="#9fb3c8", bg="#141722",
                  anchor="w", font=(UI_FONT, 8)).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
