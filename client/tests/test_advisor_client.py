@@ -1045,18 +1045,44 @@ class AdvisorClientTests(unittest.TestCase):
                 capped = 0.35 if choice_type == "TARGET" else 0.9
                 self.assertAlmostEqual(capped, tracker.choice_wait_remaining(105.0, settle_delay=0.9))
 
-    def test_rewind_buttons_require_manual_choice(self):
+    def test_rewind_choices_request_advice(self):
         tracker = self.tracker
         choices = "GameState.DebugPrintEntityChoices() - "
         tracker.player_names["Local"] = 1
-        for index, card_id in enumerate(("TIME_000ta", "TIME_000tb")):
-            with self.subTest(card_id=card_id):
-                tracker.feed_line(choices + f"id={55 + index} Player=Local ChoiceType=GENERAL CountMin=1 CountMax=1")
-                tracker.feed_line(choices + "Source=[entityName=Rewind id=80 zone=PLAY cardId=TIME_004 player=1]")
-                tracker.feed_line(choices + f"Entities[0]=[id={101 + index} zone=SETASIDE cardId={card_id} player=1]")
-                self.assertEqual([(101 + index, card_id)], tracker.pending_choice["entities"])
-                self.assertFalse(tracker.pending_choice["discover_layout"])
-                self.assertIsNone(tracker.advisor_request())
+        tracker.feed_line(choices + "id=55 Player=Local ChoiceType=GENERAL CountMin=1 CountMax=1")
+        tracker.feed_line(choices + "Source=[entityName=Rewind id=80 zone=PLAY cardId=TIME_004 player=1]")
+        tracker.feed_line(choices + "Entities[0]=[id=101 zone=SETASIDE cardId=TIME_000ta player=1]")
+        tracker.feed_line(choices + "Entities[1]=[id=102 zone=SETASIDE cardId=TIME_000tb player=1]")
+        self.assertEqual([(101, "TIME_000ta"), (102, "TIME_000tb")], tracker.pending_choice["entities"])
+        self.assertEqual(80, tracker.pending_choice["source_entity_id"])
+        self.assertFalse(tracker.pending_choice["discover_layout"])
+        request = tracker.advisor_request()
+        self.assertEqual("choose", request["type"])
+        self.assertEqual("rewind", request["choiceLayout"])
+        self.assertEqual(["TIME_000ta", "TIME_000tb"],
+                         [option["cardId"] for option in request["choiceOptions"]])
+        self.assertNotIn("rewindContext", request)
+
+    def test_rewind_context_uses_pre_action_snapshot(self):
+        tracker = self.tracker
+        choices = "GameState.DebugPrintEntityChoices() - "
+        tracker.player_names["Local"] = 1
+        tracker.feed_line("GameState.DebugPrintPower() - BLOCK_START BlockType=PLAY "
+                          "Entity=[entityName=Test id=31 zone=HAND zonePos=1 cardId=CORE_EX1_606 player=1] "
+                          "EffectIndex=0 Target=0 SubOption=-1")
+        self.assertIsNotNone(tracker._action_before_request)
+        tracker.feed_line(choices + "id=55 Player=Local ChoiceType=GENERAL CountMin=1 CountMax=1")
+        tracker.feed_line(choices + "Source=[entityName=Rewind id=31 zone=PLAY cardId=CORE_EX1_606 player=1]")
+        tracker.feed_line(choices + "Entities[0]=[id=101 zone=SETASIDE cardId=TIME_000ta player=1]")
+        tracker.feed_line(choices + "Entities[1]=[id=102 zone=SETASIDE cardId=TIME_000tb player=1]")
+        request = tracker.advisor_request()
+        context = request["rewindContext"]
+        self.assertEqual(31, context["sourceEntityId"])
+        self.assertEqual("CORE_EX1_606", context["sourceCardId"])
+        self.assertEqual(0, context["targetEntityId"])
+        self.assertEqual("PLAY_CARD", context["actionType"])
+        self.assertEqual(-1, context["position"])
+        self.assertIn(31, [card["entityId"] for card in context["before"]["ownHand"]])
 
     def test_live_composite_location_exports_modular_parts_and_updates_signature(self):
         power = "GameState.DebugPrintPower() - "

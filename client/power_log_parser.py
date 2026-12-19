@@ -243,6 +243,7 @@ class PowerLogTracker:
         self.start_of_game_seen = set()
         self.start_of_game_order = 0
         self._active_action_block = None
+        self._action_before_request = None
         self.last_turn_player_id = None
         self._last_begun_turn = {}
         self._previous_begun_turn = {}
@@ -562,6 +563,12 @@ class PowerLogTracker:
             from_hand=kind == 1 and self.block_depth == 1 and (src_fields.get("zone") or source_zone) == "HAND",
             played_card=normalize_card_id(src_fields.get("cardId") or src.card_id),
         )
+        self._action_before_request = None
+        if self.block_depth == 1 and kind in (1, 4) and source_player == self.local_player_id:
+            try:
+                self._action_before_request = self.build_advise_request()
+            except Exception:
+                self._action_before_request = None
 
     def _event_source_tag_change(self, entity, tag, value):
         if tag == "ZONE" and value != "PLAY":
@@ -1094,6 +1101,7 @@ class PowerLogTracker:
                 "type": m.group(4),
                 "count_max": int(m.group(5)) if m.group(5) else 3,
                 "source_card_id": "",
+                "source_entity_id": 0,
                 "entities": [],
                 "discover_layout": True,
                 "effect_card_id": "",
@@ -1115,6 +1123,9 @@ class PowerLogTracker:
             mcid = re.search(r"cardId=(\S+)", src_raw)
             if mcid:
                 self.pending_choice["source_card_id"] = normalize_card_id(mcid.group(1))
+            sid = RE_BRACKET_ID.search(src_raw)
+            if sid:
+                self.pending_choice["source_entity_id"] = int(sid.group(1))
             return None
         me = RE_CHOICE_ENT.match(body)
         if not me:
@@ -1299,7 +1310,40 @@ class PowerLogTracker:
                 "darkGiftCardId": self._dark_gift_card_id(e),
             })
         req["choiceOptions"] = opts
+        if self._is_rewind_choice():
+            req["choiceLayout"] = "rewind"
+            context = self._build_rewind_context()
+            if context is not None:
+                req["rewindContext"] = context
         return req
+
+    def _is_rewind_choice(self):
+        choice = self.pending_choice
+        if not choice or choice.get("type") != "GENERAL":
+            return False
+        cards = {card_id for _, card_id in choice.get("entities", ())}
+        return "TIME_000ta" in cards and "TIME_000tb" in cards
+
+    def _build_rewind_context(self):
+        action = self._active_action_block
+        before = self._action_before_request
+        if action is None or not before or action.kind not in (1, 4):
+            return None
+        hand_card = next((card for card in before.get("ownHand", ())
+                          if card.get("entityId") == action.source.id), None)
+        if hand_card is None:
+            return None
+        position = -1
+        if str(hand_card.get("cardType", "")).upper() == "MINION":
+            position = action.source.itag("ZONE_POSITION", -1)
+        return {
+            "before": before,
+            "sourceEntityId": action.source.id,
+            "sourceCardId": normalize_card_id(action.source_card or action.source.card_id or ""),
+            "targetEntityId": action.target.id if action.target is not None else 0,
+            "position": position,
+            "actionType": "HERO_POWER" if action.kind == 4 else "PLAY_CARD",
+        }
 
     def is_our_main_turn(self):
         if not self.in_game or self.local_player_id is None:
@@ -1416,7 +1460,8 @@ class PowerLogTracker:
         if choice and choice["type"] == "GENERAL":
             if self.has_task_list_stream and choice.get("task_list") and self.last_ended_task_list < choice["task_list"]:
                 return None
-            if choice["discover_layout"] and (choice["count_min"], choice["count_max"]) == (1, 1):
+            if ((choice["discover_layout"] or self._is_rewind_choice())
+                    and (choice["count_min"], choice["count_max"]) == (1, 1)):
                 return self.build_choice_request()
             return None
         if choice and choice["type"] == "TARGET":
