@@ -1298,6 +1298,22 @@ class OverlayTests(unittest.TestCase):
         app._request_current_advice()
         app._submit_advice.assert_not_called()
 
+    def test_mulligan_advice_is_dispatched_while_power_block_is_still_open(self):
+        app = self.make_app()
+        tracker = app.tracker
+        tracker.player_names["Local"] = 1
+        app._submit_advice = Mock()
+        choices = "GameState.DebugPrintEntityChoices() - "
+        tracker.feed_line("GameState.DebugPrintPower() - TAG_CHANGE Entity=1 tag=STEP value=BEGIN_MULLIGAN")
+        tracker.feed_line("GameState.DebugPrintPower() - TAG_CHANGE Entity=2 tag=MULLIGAN_STATE value=INPUT")
+        tracker.feed_line(choices + "id=8 Player=Local ChoiceType=MULLIGAN CountMin=0 CountMax=3")
+        for index, entity in enumerate((31, 32, 33)):
+            tracker.feed_line(choices + f"Entities[{index}]=[id={entity} cardId=TEST_001 player=1]")
+        tracker.block_depth = 1
+        app._request_current_advice()
+        app._submit_advice.assert_called_once()
+        self.assertEqual("mulligan", app._submit_advice.call_args.args[0]["type"])
+
     def test_profile_switch_updates_the_tracker_and_invalidates_old_results(self):
         app = self.make_app()
         app._start_model = Mock()

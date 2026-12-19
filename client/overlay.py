@@ -720,10 +720,15 @@ class AdvisorOverlayApp:
             if not self.model_ready or not tracker.in_game:
                 return
             choice = tracker.pending_choice
-            # Discover/Choose One is raised while the card's power block is still open.
-            # That block only closes after the player answers, so do not let block_depth
-            # suppress choice advice; advisor_request() already checks the task-list gate.
-            if tracker.block_depth and not (choice and choice["type"] in ("GENERAL", "TARGET")):
+            # A mulligan prompt and Discover/Choose One are raised while the current
+            # power block is still open. That block only closes after the player
+            # answers, so do not let block_depth suppress their advice; advisor_request()
+            # already checks the task-list gate.
+            mulligan_ready = (tracker.mulligan_offer is not None
+                              and tracker.mulligan_kept is None
+                              and tracker._mulligan_input())
+            choosing = choice and choice["type"] in ("GENERAL", "TARGET")
+            if tracker.block_depth and not (mulligan_ready or choosing):
                 return
             request = None
             if tracker.mulligan_offer or (choice and choice["type"] in ("GENERAL", "TARGET")):
