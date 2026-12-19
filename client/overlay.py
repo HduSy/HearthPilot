@@ -37,6 +37,7 @@ _TRACE_EVENTS = frozenset({
 _UI_CONFIG_KEYS = ("active_profile", "logs_root", "alpha", "x", "y")
 UI_FONT = "PingFang SC" if sys.platform == "darwin" else "Microsoft YaHei UI"
 ICON_FONT = "Helvetica Neue" if sys.platform == "darwin" else "Segoe UI"
+APP_TITLE = "Heartpilot"
 
 
 def _trace(event):
@@ -210,9 +211,8 @@ class AdvisorOverlayApp:
         return f"{t} {src}" + (f" → {tgt}" if tgt else "")
 
     def _build_ui(self):
-        deck_label = self._active_cfg().get("deck_name", "防战")
         self.root = tk.Tk()
-        self.root.title(f"{deck_label}助手")
+        self.root.title(APP_TITLE)
         self.root.protocol("WM_DELETE_WINDOW", self._quit)
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
@@ -240,7 +240,7 @@ class AdvisorOverlayApp:
         close_btn = self._make_btn(hdr, "✕", self._quit, bg="#1b2030", fg="#9aa4bf",
                                    active_bg="#c0392b", padx=5, pady=1, font=(ICON_FONT, 9))
         close_btn.pack(side=tk.RIGHT)
-        self.title_lbl = tk.Label(hdr, text=f" {deck_label} 助手", fg="#e8ecf5", bg="#1b2030",
+        self.title_lbl = tk.Label(hdr, text=f" {APP_TITLE}", fg="#e8ecf5", bg="#1b2030",
                                   font=(UI_FONT, 9, "bold"))
         self.title_lbl.pack(side=tk.LEFT)
         self.title_lbl.bind("<Button-1>", self._start_drag)
@@ -540,8 +540,6 @@ class AdvisorOverlayApp:
             self._invalidate_advice()
         self._save_settings()
         self._clear_advice("正在切换模型…")
-        self.title_lbl.configure(text=f" {deck_name} 助手")
-        self.root.title(f"{deck_name}助手")
         self.profile_btn.configure(text=f"{profile_name} ▾")
         self._rebuild_profile_menu()
         self._start_model()
