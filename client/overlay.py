@@ -271,9 +271,10 @@ class AdvisorOverlayApp:
             self.profile_btn.configure(menu=self.profile_menu)
         self._rebuild_profile_menu()
         self.profile_btn.pack(side=tk.LEFT, padx=(0, 4))
-        close_btn = self._make_btn(bar, "✕", self._quit, bg="#141722", fg="#9aa4bf",
-                                   active_bg="#c0392b", padx=5, pady=1, font=(ICON_FONT, 9))
-        close_btn.pack(side=tk.RIGHT)
+        self.dot = tk.Label(bar, text="●", fg="#f5b041", bg="#141722", font=(UI_FONT, 10, "bold"))
+        self.dot.pack(side=tk.LEFT)
+        self.dot.bind("<Button-1>", self._start_drag)
+        self.dot.bind("<B1-Motion>", self._do_drag)
 
         # Opponent inference pill
         self.post_var = tk.StringVar(value="等待炉石对局")
@@ -317,8 +318,6 @@ class AdvisorOverlayApp:
         tk.Label(footer, text="透明度", fg="#9aa4bf", bg="#141722",
                  font=(UI_FONT, 8)).pack(side=tk.RIGHT, padx=3)
         self.footer_var = tk.StringVar(value="正在启动 AI 引擎…")
-        self.dot = tk.Label(footer, text="●", fg="#f5b041", bg="#141722", font=(UI_FONT, 10, "bold"))
-        self.dot.pack(side=tk.LEFT, padx=(0, 4))
         tk.Label(footer, textvariable=self.footer_var, fg="#9fb3c8", bg="#141722",
                  anchor="w", font=(UI_FONT, 8)).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
