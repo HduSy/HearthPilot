@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="hp-title hp-desc">
+  <title id="hp-title">Heartpilot — Compass Flame</title>
+  <desc id="hp-desc">A golden flame at the centre of a compass ring on a night-blue rounded square.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c2843"/>
+      <stop offset=".55" stop-color="#101828"/>
+      <stop offset="1" stop-color="#080d17"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".48" r=".5">
+      <stop offset="0" stop-color="#ffd166" stop-opacity=".22"/>
+      <stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffeaa7"/>
+      <stop offset=".5" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#f59f12"/>
+    </linearGradient>
+    <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5be8c4"/>
+      <stop offset="1" stop-color="#06b58b"/>
+    </linearGradient>
+  </defs>
+  <rect x="38" y="38" width="948" height="948" rx="222" fill="url(#bg)"/>
+  <rect x="38" y="38" width="948" height="948" rx="222" fill="url(#glow)"/>
+  <rect x="38" y="38" width="948" height="948" rx="222" fill="none" stroke="#465776" stroke-width="5" opacity=".75"/>
+  <circle cx="512" cy="512" r="309" fill="none" stroke="#33425c" stroke-width="18"/>
+  <path d="M512 203 A309 309 0 0 1 729 301" fill="none" stroke="url(#mint)" stroke-width="18" stroke-linecap="round"/>
+  <g fill="#90a0bc" opacity=".65">
+    <rect x="505" y="157" width="14" height="30" rx="7"/>
+    <rect x="505" y="837" width="14" height="30" rx="7"/>
+    <rect x="157" y="505" width="30" height="14" rx="7"/>
+    <rect x="837" y="505" width="30" height="14" rx="7"/>
+  </g>
+  <g transform="rotate(22 512 512)">
+    <path d="M512 226 L566 512 L512 798 L458 512 Z" fill="#20314c"/>
+    <path d="M512 226 L566 512 L512 512 Z" fill="url(#mint)"/>
+    <path d="M512 512 L566 512 L512 798 Z" fill="#2a3f61"/>
+  </g>
+  <g transform="translate(512 522) scale(23) translate(-12 -12)">
+    <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" fill="url(#gold)"/>
+  </g>
+  <path d="M512 462 C548 508 566 549 566 586 C566 626 542 652 512 652 C482 652 458 626 458 586 C458 550 487 508 512 462 Z" fill="#fff4bd"/>
+</svg>
