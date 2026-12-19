@@ -14,12 +14,11 @@ dotnet build exp/Experiment.csproj -c Release
 python client/overlay.py
 ~~~
 
-The overlay uses `config.example.json` by default. Copy it to `config.json` in the same directory to change deck profiles or backend settings. The client sets up `log.config` for official logs. Restart Hearthstone manually if it was already running when the log settings changed. Use the overlay to choose a `Logs` directory or open an existing `.log` file for offline replay.
+The overlay uses `config.example.json` by default. Copy it to `config.json` in the same directory to change deck profiles or backend settings. The client sets up `log.config` for official logs. Restart Hearthstone manually if it was already running when the log settings changed.
 
-- `F8` shows or hides the overlay.
-- `F9` toggles mouse click-through. Turn it off to drag the title bar, switch profiles, or use the Advice (`建议`) and Win Rate (`胜率`) buttons.
+`F8` shows or hides the overlay.
 
-On macOS, install `pyobjc-framework-Cocoa` and `pyobjc-framework-Quartz` to enable native window styling, click-through, and global hotkeys.
+On macOS, install `pyobjc-framework-Cocoa` and `pyobjc-framework-Quartz` to enable native window styling and global hotkeys.
 
 ## JSON Decision Protocol
 

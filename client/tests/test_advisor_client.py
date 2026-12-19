@@ -89,47 +89,6 @@ class AdvisorClientTests(unittest.TestCase):
         self.assertEqual(1, request["enemyHero"]["fatigue"])
         self.assertEqual(12, request["enemyHero"]["corpses"])
 
-    def test_manual_winrate_during_opponent_turn_preserves_advice_and_resets(self):
-        app = AdvisorOverlayApp.__new__(AdvisorOverlayApp)
-        app.tracker = self.tracker
-        app.tracker_lock = Lock()
-        app.boot_gen = 0
-        app.daemon = Mock()
-        app.ui_queue = queue.Queue()
-        app.running = False
-        app.winrate_var, app.winrate_lbl = Mock(), Mock()
-        app.post_var, app.footer_var, app.text = Mock(), Mock(), Mock()
-
-        self.tracker.feed_line("GameState.DebugPrintPower() - TAG_CHANGE Entity=2 tag=CURRENT_PLAYER value=0")
-        self.tracker.feed_line("GameState.DebugPrintPower() - TAG_CHANGE Entity=3 tag=CURRENT_PLAYER value=1")
-        self.assertTrue(self.tracker.in_game)
-        self.assertFalse(self.tracker.is_our_main_turn())
-        app.daemon.predict_winrate.return_value = {
-            "ok": True, "type": "winrate", "winProb": 0.55, "neuralWinProb": 0.55,
-            "elapsedMs": 125, "source": "value_net", "posterior": [{"deck": "Deck", "prob": 0.63}],
-        }
-        with patch("client.overlay.threading.Thread") as thread:
-            app._manual_winrate()
-            self.assertTrue(thread.call_args.kwargs["daemon"])
-            thread.call_args.kwargs["target"]()
-        app.daemon.predict_winrate.assert_called_once_with(self.tracker.build_winrate_request())
-
-        app._poll_ui_queue()
-        app.winrate_var.set.assert_called_once_with("预估胜率：55.0%")
-        app.winrate_lbl.configure.assert_called_once_with(fg="#06d6a0")
-        app.post_var.set.assert_called_once_with("对手推断：Deck 63%")
-        app.footer_var.set.assert_called_once_with("胜率评估完成 · 0.12 秒 · value_net")
-        self.assertEqual([], app.text.mock_calls)
-        self.assertEqual(0.55, app.last_winrate["winProb"])
-
-        self.tracker.feed_line("GameState.DebugPrintPower() - TAG_CHANGE Entity=1 tag=STATE value=COMPLETE")
-        app.ui_queue.put(("game_over", None))
-        late = {**app.daemon.predict_winrate.return_value, "_winrate_context": (0, self.tracker.match_generation)}
-        app.ui_queue.put(("winrate", late))
-        app._poll_ui_queue()
-        self.assertIsNone(app.last_winrate)
-        app.winrate_var.set.assert_called_with("预估胜率：--")
-        app.winrate_lbl.configure.assert_called_with(fg="#9fb3c8")
 
     def test_advice_and_choice_render_winrate_with_legacy_score_format(self):
         app = AdvisorOverlayApp.__new__(AdvisorOverlayApp)
@@ -1349,38 +1308,7 @@ class OverlayTests(unittest.TestCase):
         self.assertEqual("AAECAVAB84kIAAA=", app.tracker.deck_code)
         self.assertEqual(1, app.req_seq)
         self.assertEqual("B", save.call_args.args[0]["active_profile"])
-        app._start_model.assert_called_once()
         self.assertFalse(app.switch_profile("unlisted"))
-
-    def test_offline_replay_uses_a_separate_tracker_and_the_last_local_turn(self):
-        app = self.make_app()
-        app._run_request = Mock()
-        app.daemon = Mock()
-        live_tracker = app.tracker
-        recorded = Mock(wraps=PowerLogTracker())
-        make_tracker(recorded)
-        power = "GameState.DebugPrintPower() - "
-        lines = [call.args[0] for call in recorded.feed_line.call_args_list] + [
-            power + "TAG_CHANGE Entity=1 tag=TURN value=7",
-            power + "TAG_CHANGE Entity=2 tag=CURRENT_PLAYER value=0",
-            power + "TAG_CHANGE Entity=1 tag=TURN value=8",
-        ]
-        with tempfile.TemporaryDirectory() as folder:
-            log = Path(folder) / "Power.log"
-            log.write_text("\n".join(lines) + "\n", encoding="utf-8")
-            with (
-                patch.object(overlay.filedialog, "askopenfilename", return_value=str(log)),
-                patch.object(overlay.threading, "Thread") as thread,
-            ):
-                app._replay_file()
-                thread.call_args.kwargs["target"]()
-        app._run_request.assert_called_once()
-        request, seq, daemon = app._run_request.call_args.args
-        self.assertEqual(("advise", 7), (request["type"], request["turn"]))
-        self.assertEqual(app.req_seq, seq)
-        self.assertIs(app.daemon, daemon)
-        self.assertIs(live_tracker, app.tracker)
-        self.assertEqual(5, live_tracker.build_advise_request()["turn"])
 
     def test_menu_log_tracks_scenes_and_clears_advice_after_gameplay(self):
         app = self.make_app()

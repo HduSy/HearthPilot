@@ -8,7 +8,6 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog
 
 if __package__:
     from .decision_client import DecisionClient, extract_winrate
@@ -149,7 +148,6 @@ class AdvisorOverlayApp:
         self.model_ready = False
         self.running = True
         self.visible = True
-        self.click_through = False
         self.current_log_path = None
         self.last_winrate = None
         self.req_seq = 0
@@ -290,15 +288,6 @@ class AdvisorOverlayApp:
             self.profile_btn.configure(menu=self.profile_menu)
         self._rebuild_profile_menu()
         self.profile_btn.pack(side=tk.LEFT, padx=(0, 4))
-
-        self._make_btn(bar, "分析", self._manual_advise).pack(side=tk.LEFT, padx=(0, 4))
-        self._make_btn(bar, "胜率", self._manual_winrate).pack(side=tk.LEFT, padx=(0, 4))
-        self._make_btn(bar, "日志目录", self._pick_logs_dir).pack(side=tk.LEFT, padx=(0, 4))
-        self._make_btn(bar, "回放", self._replay_file).pack(side=tk.LEFT, padx=(0, 4))
-        self.lock_btn = self._make_btn(bar, "穿透:关", self.toggle_click_through)
-        if sys.platform not in ("win32", "darwin"):
-            self.lock_btn.configure(state=tk.DISABLED)
-        self.lock_btn.pack(side=tk.RIGHT)
 
         # Opponent inference pill
         self.post_var = tk.StringVar(value="等待炉石对局")
@@ -492,8 +481,6 @@ class AdvisorOverlayApp:
         if sys.platform == "darwin":
             helper = _macos_overlay()
             helper.configure_macos_overlay_window()
-            if self.click_through:
-                helper.set_macos_overlay_passthrough(True)
 
     def _set_alpha(self, value):
         self.cfg["alpha"] = float(value)
@@ -509,47 +496,19 @@ class AdvisorOverlayApp:
         self.root.geometry(f"+{x}+{y}")
         self.cfg["x"], self.cfg["y"] = x, y
 
-    def toggle_click_through(self):
-        enabled = not self.click_through
-        if sys.platform == "win32":
-            from ctypes import wintypes
-
-            self.root.update_idletasks()
-            user32 = ctypes.windll.user32
-            user32.GetParent.argtypes = (wintypes.HWND,)
-            user32.GetParent.restype = wintypes.HWND
-            user32.GetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int)
-            user32.GetWindowLongW.restype = ctypes.c_long
-            user32.SetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_long)
-            user32.SetWindowLongW.restype = ctypes.c_long
-            window = self.root.winfo_id()
-            hwnd = user32.GetParent(window) or window
-            style = user32.GetWindowLongW(hwnd, -20)
-            style = (style | 0x00080020) if enabled else (style & ~0x00000020)
-            user32.SetWindowLongW(hwnd, -20, style)
-        elif sys.platform == "darwin":
-            if _macos_overlay().set_macos_overlay_passthrough(enabled) is False:
-                self.footer_var.set("无法切换鼠标穿透")
-                return
-        else:
-            return
-        self.click_through = enabled
-        self.lock_btn.configure(text="穿透:开" if enabled else "穿透:关",
-                                bg="#0f766e" if enabled else "#232b40")
-
     def _hotkey_loop(self):
         try:
             if sys.platform == "win32":
                 read_key = ctypes.windll.user32.GetAsyncKeyState
                 read_key.argtypes = (ctypes.c_int,)
                 read_key.restype = ctypes.c_short
-                keys = {0x77: "F8", 0x78: "F9"}
+                keys = {0x77: "F8"}
 
                 def is_down(code):
                     return bool(read_key(code) & 0x8000)
             elif sys.platform == "darwin":
                 helper = _macos_overlay()
-                keys = {helper.MAC_VK_F8: "F8", helper.MAC_VK_F9: "F9"}
+                keys = {helper.MAC_VK_F8: "F8"}
                 is_down = helper.macos_key_down
             else:
                 return
@@ -807,16 +766,6 @@ class AdvisorOverlayApp:
             daemon=True,
         ).start()
 
-    def _manual_advise(self):
-        with self.tracker_lock:
-            if not self.tracker.in_game:
-                self.footer_var.set("当前未检测到进行中的对局")
-            elif not self.model_ready:
-                self.footer_var.set(self.boot_error or "模型尚未就绪")
-            else:
-                request = self.tracker.advisor_request()
-                self._submit_advice(request or self.tracker.build_advise_request())
-
     def _run_request(self, request, seq, daemon):
         try:
             with self.request_lock:
@@ -835,73 +784,6 @@ class AdvisorOverlayApp:
         except Exception:
             _trace("request_error")
             self.ui_queue.put(("request_status", (seq, "#e74c3c", "局面评估失败")))
-
-    def _pick_logs_dir(self):
-        directory = filedialog.askdirectory(title="选择炉石安装目录或 Logs 目录")
-        if directory:
-            self.cfg["logs_root"] = directory
-            self.footer_var.set("已设置日志目录")
-            self._save_settings()
-
-    def _replay_file(self):
-        path = filedialog.askopenfilename(title="选择 Power.log 离线回放",
-                                          filetypes=[("Power.log", "*.log"), ("All files", "*.*")])
-        if not path:
-            return
-        with self.tracker_lock:
-            if not self.model_ready:
-                self.footer_var.set(self.boot_error or "模型尚未就绪")
-                return
-            self.req_seq += 1
-            seq, daemon, profile = self.req_seq, self.daemon, self.profile
-
-        def worker():
-            tracker = self._new_tracker(profile)
-            request = last_signature = None
-            try:
-                with Path(path).open(encoding="utf-8", errors="replace") as stream:
-                    for line in stream:
-                        tracker.feed_line(line)
-                        if tracker.block_depth == 0 and tracker.is_our_main_turn():
-                            signature = tracker.state_signature()
-                            if signature is not None and signature != last_signature:
-                                last_signature = signature
-                                request = tracker.build_advise_request()
-                if request:
-                    self._run_request(request, seq, daemon)
-                else:
-                    self.ui_queue.put(("request_status", (seq, "#f5b041", "日志中未解析到我方回合")))
-            except Exception:
-                _trace("replay_error")
-                self.ui_queue.put(("request_status", (seq, "#e74c3c", "无法回放日志")))
-
-        threading.Thread(target=worker, daemon=True).start()
-
-    def _manual_winrate(self):
-        with self.tracker_lock:
-            if not self.tracker.in_game:
-                self.ui_queue.put(("footer", "当前未检测到进行中的对局"))
-                return
-            if self.daemon is None:
-                self.ui_queue.put(("footer", "模型尚未就绪"))
-                return
-            match = self.tracker.match_generation
-            generation, daemon = self.boot_gen, self.daemon
-
-        def worker():
-            try:
-                with self.tracker_lock:
-                    if (generation != self.boot_gen or match != self.tracker.match_generation
-                            or not self.tracker.in_game):
-                        return
-                    req = self.tracker.build_winrate_request()
-                resp = daemon.predict_winrate(req) or {}
-            except Exception:
-                _trace("winrate_error")
-                resp = {"ok": False}
-            self.ui_queue.put(("winrate", {**resp, "_winrate_context": (generation, match)}))
-
-        threading.Thread(target=worker, daemon=True).start()
 
     def _update_winrate_display(self, resp):
         self.last_winrate = extract_winrate(resp) if resp is not None else None
@@ -1068,8 +950,6 @@ class AdvisorOverlayApp:
             if kind == "hotkey":
                 if value == "F8":
                     self.toggle_visible()
-                elif value == "F9":
-                    self.toggle_click_through()
             elif kind == "footer":
                 self.footer_var.set(value)
             elif kind == "model_status":

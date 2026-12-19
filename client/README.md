@@ -14,12 +14,11 @@ dotnet build exp/Experiment.csproj -c Release
 python client/overlay.py
 ~~~
 
-浮窗默认使用 `config.example.json`。如需调整牌组或后端参数，可将其复制为同目录下的 `config.json`。客户端会设置官方日志所需的 `log.config`。若游戏已经启动，请手动重启游戏以加载新的日志配置。可在浮窗中选择 `Logs` 目录，也可打开已有的 `.log` 文件离线回放。
+浮窗默认使用 `config.example.json`。如需调整牌组或后端参数，可将其复制为同目录下的 `config.json`。客户端会设置官方日志所需的 `log.config`。若游戏已经启动，请手动重启游戏以加载新的日志配置。
 
-- `F8` 显示或隐藏浮窗。
-- `F9` 切换鼠标穿透。关闭穿透后可拖动标题栏、切换配置或使用「建议」「胜率」按钮。
+`F8` 显示或隐藏浮窗。
 
-macOS 上可安装 `pyobjc-framework-Cocoa` 和 `pyobjc-framework-Quartz`，以启用原生窗口样式、鼠标穿透和全局快捷键。
+macOS 上可安装 `pyobjc-framework-Cocoa` 和 `pyobjc-framework-Quartz`，以启用原生窗口样式和全局快捷键。
 
 ## JSON 决策协议
 
