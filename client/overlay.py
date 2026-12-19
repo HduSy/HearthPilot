@@ -497,7 +497,6 @@ class AdvisorOverlayApp:
         x = int(self.cfg.get("x", 20))
         y = int(self.cfg.get("y", 60))
         self.root.geometry(f"{width}x{height}+{x}+{y}")
-        self.root.update_idletasks()
         self._geometry_ready = True
 
     def _on_root_configure(self, event):
