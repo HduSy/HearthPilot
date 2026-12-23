@@ -11,12 +11,14 @@ from pathlib import Path
 
 if __package__:
     from .decision_client import DecisionClient, extract_winrate
+    from .deck_sync import sync_user_decks
     from .hs_config import ensure_log_config, find_latest_power_log, find_latest_session_dir, find_logs_root
     from .menu_tracker import MenuLogTracker
     from .power_log_parser import PowerLogTracker
     from .profiles import DEFAULT_GLOBAL_CONFIG, list_profiles, resolve_profile_config
 else:
     from decision_client import DecisionClient, extract_winrate
+    from deck_sync import sync_user_decks
     from hs_config import ensure_log_config, find_latest_power_log, find_latest_session_dir, find_logs_root
     from menu_tracker import MenuLogTracker
     from power_log_parser import PowerLogTracker
@@ -1033,6 +1035,10 @@ class AdvisorOverlayApp:
 
 def main():
     enable_dpi_awareness()
+    try:
+        sync_user_decks(load_config(), write_path=CONFIG_PATH)
+    except Exception:
+        pass
     AdvisorOverlayApp().run()
 
 
